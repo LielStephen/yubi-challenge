@@ -1,0 +1,87 @@
+"""High-precision fixed-income bond pricing and yield-curve analytics engine."""
+
+from bond_engine.cashflows import (
+    Cashflow,
+    CashflowError,
+    accrued_interest,
+    build_cashflows,
+    generate_cashflows,
+)
+from bond_engine.conventions import (
+    BusinessDayConvention,
+    BusinessDayError,
+    CouponPeriod,
+    DayCountConvention,
+    DayCountError,
+    HolidayCalendar,
+    ScheduleError,
+    StubType,
+    adjust_date,
+    generate_coupon_dates,
+    generate_schedule,
+    year_fraction,
+)
+from bond_engine.curve import (
+    InterpolationMethod,
+    NelsonSiegelParams,
+    ZeroCurve,
+    bootstrap_zero_curve,
+    fit_nelson_siegel,
+    nelson_siegel_yield,
+)
+from bond_engine.market_data import Bond, BondSpec, CurveInstrument
+from bond_engine.pricing import (
+    PriceResult,
+    PricingError,
+    clean_price,
+    convexity,
+    dirty_price,
+    duration,
+    macaulay_duration,
+    modified_duration,
+    price_from_yield,
+    yield_from_price,
+    ytm_from_price,
+)
+
+__version__ = "1.0.0"
+
+__all__ = [
+    "Bond",
+    "BondSpec",
+    "BusinessDayConvention",
+    "BusinessDayError",
+    "Cashflow",
+    "CashflowError",
+    "CouponPeriod",
+    "CurveInstrument",
+    "DayCountConvention",
+    "DayCountError",
+    "HolidayCalendar",
+    "InterpolationMethod",
+    "NelsonSiegelParams",
+    "PriceResult",
+    "PricingError",
+    "ScheduleError",
+    "StubType",
+    "ZeroCurve",
+    "accrued_interest",
+    "adjust_date",
+    "bootstrap_zero_curve",
+    "build_cashflows",
+    "clean_price",
+    "convexity",
+    "dirty_price",
+    "duration",
+    "fit_nelson_siegel",
+    "generate_cashflows",
+    "generate_coupon_dates",
+    "generate_schedule",
+    "macaulay_duration",
+    "modified_duration",
+    "nelson_siegel_yield",
+    "price_from_yield",
+    "year_fraction",
+    "yield_from_price",
+    "ytm_from_price",
+]
