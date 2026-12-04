@@ -25,6 +25,12 @@ class HolidayCalendar:
     holidays: frozenset[date] = field(default_factory=frozenset)
     weekend_days: frozenset[int] = field(default_factory=lambda: frozenset({5, 6}))
 
+    def __post_init__(self) -> None:
+        if len(self.weekend_days) >= 7:
+            raise BusinessDayError("weekend_days cannot block all 7 days of the week")
+        if any(day < 0 or day > 6 for day in self.weekend_days):
+            raise BusinessDayError(f"weekend_days must be in 0..6, got {self.weekend_days}")
+
     def is_business_day(self, d: date) -> bool:
         if not isinstance(d, date) or isinstance(d, datetime):
             raise BusinessDayError(f"Expected datetime.date, got {type(d).__name__}")

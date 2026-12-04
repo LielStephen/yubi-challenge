@@ -113,3 +113,15 @@ def test_schedule_and_business_day_errors() -> None:
     )
     with pytest.raises(BusinessDayError, match="No business day found"):
         adjust_date(date(2026, 1, 2), BusinessDayConvention.FOLLOWING, dense_holidays)
+
+
+def test_custom_weekend_calendar_and_invalid_weekend_days() -> None:
+    # Fri/Sat weekend (4, 5): 2026-06-19 (Friday) rolls forward to Sunday 2026-06-21
+    fri_sat_cal = HolidayCalendar(weekend_days=frozenset({4, 5}))
+    assert adjust_date(date(2026, 6, 19), BusinessDayConvention.FOLLOWING, fri_sat_cal) == date(2026, 6, 21)
+
+    with pytest.raises(BusinessDayError, match="cannot block all 7 days"):
+        HolidayCalendar(weekend_days=frozenset(range(7)))
+
+    with pytest.raises(BusinessDayError, match="must be in 0..6"):
+        HolidayCalendar(weekend_days=frozenset({7}))
