@@ -198,3 +198,23 @@ def generate_coupon_dates(
         calendar=calendar,
     )
     return sorted({p.payment_date for p in periods})
+
+
+def coupon_period_count(
+    issue_date: date,
+    maturity_date: date,
+    frequency: int,
+    stub_type: StubType | str = StubType.SHORT_FRONT,
+    end_of_month: bool = True,
+) -> int:
+    """Count coupon periods between issue_date and maturity_date."""
+    return len(
+        generate_schedule(
+            issue_date=issue_date,
+            maturity_date=maturity_date,
+            frequency=frequency,
+            convention=BusinessDayConvention.UNADJUSTED,
+            stub_type=stub_type,
+            end_of_month=end_of_month,
+        )
+    )

@@ -12,6 +12,7 @@ from bond_engine.conventions.business_day import (
 from bond_engine.conventions.schedule import (
     ScheduleError,
     StubType,
+    coupon_period_count,
     generate_coupon_dates,
     generate_schedule,
 )
@@ -125,3 +126,13 @@ def test_custom_weekend_calendar_and_invalid_weekend_days() -> None:
 
     with pytest.raises(BusinessDayError, match="must be in 0..6"):
         HolidayCalendar(weekend_days=frozenset({7}))
+
+
+def test_long_stubs_and_coupon_period_count() -> None:
+    # 2025-08-01 -> 2027-06-15 semi-annual: SHORT_FRONT has 4 periods, LONG_FRONT merges to 3
+    assert coupon_period_count(date(2025, 8, 1), date(2027, 6, 15), 2, StubType.SHORT_FRONT) == 4
+    assert coupon_period_count(date(2025, 8, 1), date(2027, 6, 15), 2, StubType.LONG_FRONT) == 3
+
+    # 2025-01-15 -> 2026-10-01 semi-annual: SHORT_BACK has 4 periods, LONG_BACK merges to 3
+    assert coupon_period_count(date(2025, 1, 15), date(2026, 10, 1), 2, StubType.SHORT_BACK) == 4
+    assert coupon_period_count(date(2025, 1, 15), date(2026, 10, 1), 2, StubType.LONG_BACK) == 3
