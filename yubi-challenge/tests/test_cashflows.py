@@ -9,6 +9,9 @@ from bond_engine.cashflows import (
     CashflowError,
     accrued_interest,
     build_cashflows,
+    generate_cashflows,
+    remaining_principal,
+    total_coupon_amount,
 )
 from bond_engine.conventions.business_day import BusinessDayConvention, HolidayCalendar
 from bond_engine.conventions.day_count import DECIMAL_CTX, DayCountConvention
@@ -127,3 +130,26 @@ def test_feb29_issue_holiday_maturity_and_stubs() -> None:
 
     with pytest.raises(CashflowError, match="must precede maturity_date"):
         accrued_interest(bond_back, bond_back.maturity_date)
+
+
+def test_total_coupon_amount_and_ex_dividend_exclusion() -> None:
+    bond = Bond(
+        bond_id="EXDIV-CF",
+        issue_date=date(2025, 1, 15),
+        maturity_date=date(2027, 1, 15),
+        coupon_rate=Decimal("0.0800"),
+        face_value=Decimal("100.00"),
+        frequency=2,
+        day_count=DayCountConvention.ACT_ACT_ICMA,
+        ex_dividend_days=7,
+    )
+    # Settle cum-dividend -> 2 remaining coupons (~4.00 each)
+    cum_settle = date(2026, 6, 15)
+    assert total_coupon_amount(bond, cum_settle) == Decimal("8.00")
+    assert remaining_principal(bond, cum_settle) == Decimal("100.00")
+
+    # Settle inside 7-day ex-dividend window before 2026-07-15 -> first coupon excluded
+    ex_settle = date(2026, 7, 12)
+    ex_cfs = generate_cashflows(bond, ex_settle)
+    assert ex_cfs[0].coupon_amount == Decimal("0")
+    assert total_coupon_amount(bond, ex_settle) == Decimal("4.00")

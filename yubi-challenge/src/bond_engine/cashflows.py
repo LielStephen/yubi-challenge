@@ -304,3 +304,23 @@ def generate_cashflows_and_accrued(
         generate_cashflows(bond, settlement_date, calendar=calendar, schedule=periods),
         accrued_interest(bond, settlement_date, calendar=calendar, schedule=periods),
     )
+
+
+def total_coupon_amount(
+    bond: BondSpec,
+    settlement_date: dt_date,
+    calendar: HolidayCalendar | None = None,
+) -> Decimal:
+    """Sum undiscounted future coupon cashflows payable after settlement_date."""
+    cfs = generate_cashflows(bond, settlement_date, calendar=calendar)
+    return sum((cf.coupon_amount for cf in cfs), ZERO)
+
+
+def remaining_principal(
+    bond: BondSpec,
+    settlement_date: dt_date,
+    calendar: HolidayCalendar | None = None,
+) -> Decimal:
+    """Sum undiscounted future principal redemptions after settlement_date."""
+    cfs = generate_cashflows(bond, settlement_date, calendar=calendar)
+    return sum((cf.principal_amount for cf in cfs), ZERO)
