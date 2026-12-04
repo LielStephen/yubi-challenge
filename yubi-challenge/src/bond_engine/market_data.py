@@ -431,3 +431,21 @@ def load_curve_csv(path: Path) -> list[CurveInstrument]:
     if not instruments:
         raise MarketDataError(f"Curve CSV '{path}' contains zero data rows")
     return instruments
+
+
+def load_market_snapshot(
+    bonds_path: Path,
+    settlement_date: date,
+    curve_path: Path | None = None,
+) -> MarketSnapshot:
+    """Load and validate a full MarketSnapshot from bonds and optional curve CSV files."""
+    bond_rows = load_bonds_csv(bonds_path, settlement_date=settlement_date)
+    curve_insts = load_curve_csv(curve_path) if curve_path is not None else []
+    try:
+        return MarketSnapshot(
+            settlement_date=settlement_date,
+            bonds=[b for b, _ in bond_rows],
+            curve_instruments=curve_insts,
+        )
+    except ValidationError as exc:
+        raise MarketDataError(str(exc)) from exc

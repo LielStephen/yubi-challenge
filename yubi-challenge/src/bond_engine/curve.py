@@ -207,6 +207,27 @@ class ZeroCurve:
                 return DECIMAL_CTX.add(r0, DECIMAL_CTX.multiply(w, DECIMAL_CTX.subtract(r1, r0)))
         return self.zero_rates[-1]
 
+    def instantaneous_forward_rate(
+        self,
+        t: Decimal | float,
+        dt: Decimal = Decimal("0.0001"),
+    ) -> Decimal:
+        """Approximate instantaneous forward rate f(t) = -d/dt ln DF(t)."""
+        tau = t if isinstance(t, Decimal) else Decimal(str(t))
+        if tau < ZERO or dt <= ZERO:
+            raise CurveError(f"Expected tau >= 0 and dt > 0, got tau={tau}, dt={dt}")
+        if tau > dt:
+            t_lo = DECIMAL_CTX.subtract(tau, dt)
+            t_hi = DECIMAL_CTX.add(tau, dt)
+            span = DECIMAL_CTX.multiply(Decimal("2"), dt)
+        else:
+            t_lo = tau
+            t_hi = DECIMAL_CTX.add(tau, dt)
+            span = dt
+        ln_lo = DECIMAL_CTX.ln(self.discount_factor(t_lo))
+        ln_hi = DECIMAL_CTX.ln(self.discount_factor(t_hi))
+        return DECIMAL_CTX.divide(DECIMAL_CTX.subtract(ln_lo, ln_hi), span)
+
 
 def _coupon_times(maturity: Decimal, frequency: int) -> list[Decimal]:
     dt = DECIMAL_CTX.divide(ONE, Decimal(frequency))

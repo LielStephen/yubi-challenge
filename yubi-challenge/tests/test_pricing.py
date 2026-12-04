@@ -270,3 +270,18 @@ def test_z_spread_round_trip_on_flat_curve() -> None:
 
     solved_z = z_spread(bond, settlement, target_clean, flat_curve)
     assert abs(float(solved_z) - spread) < 1e-11
+
+
+def test_instantaneous_forward_rate_and_df_monotonicity() -> None:
+    instruments = [
+        CurveInstrument(instrument_id="D3M", instrument_type="DEPOSIT", maturity_years=Decimal("0.25"), rate=Decimal("0.0600"), frequency=0),
+        CurveInstrument(instrument_id="D1Y", instrument_type="DEPOSIT", maturity_years=Decimal("1.00"), rate=Decimal("0.0640"), frequency=0),
+        CurveInstrument(instrument_id="P2Y", instrument_type="PAR_BOND", maturity_years=Decimal("2.00"), rate=Decimal("0.0660"), frequency=2),
+        CurveInstrument(instrument_id="P5Y", instrument_type="PAR_BOND", maturity_years=Decimal("5.00"), rate=Decimal("0.0695"), frequency=2),
+    ]
+    curve = bootstrap_zero_curve(instruments, interpolation=InterpolationMethod.LOG_LINEAR_DF)
+    dfs = [curve.discount_factor(Decimal(str(t))) for t in (0.25, 1.0, 2.0, 3.5, 5.0)]
+    assert all(dfs[i] > dfs[i + 1] for i in range(len(dfs) - 1))
+
+    fwd_3y = curve.instantaneous_forward_rate(Decimal("3.5"))
+    assert fwd_3y > curve.zero_rate(Decimal("2.0"))

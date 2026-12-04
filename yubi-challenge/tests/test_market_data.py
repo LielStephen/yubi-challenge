@@ -15,6 +15,7 @@ from bond_engine.market_data import (
     MarketSnapshot,
     load_bonds_csv,
     load_curve_csv,
+    load_market_snapshot,
 )
 
 HEADER = (
@@ -141,3 +142,18 @@ def test_sample_csvs_load_cleanly() -> None:
     curve = load_curve_csv(Path("data/sample/curve.csv"))
     assert len(bonds) == 10
     assert len(curve) == 8
+
+
+def test_load_market_snapshot_and_bad_curve_csv(tmp_path: Path) -> None:
+    snap = load_market_snapshot(
+        Path("data/sample/bonds.csv"),
+        date(2026, 6, 15),
+        Path("data/sample/curve.csv"),
+    )
+    assert len(snap.bonds) == 10
+    assert len(snap.curve_instruments) == 8
+
+    bad_curve = tmp_path / "bad_curve.csv"
+    bad_curve.write_text("instrument_id,instrument_type\nD3M,DEPOSIT\n", encoding="utf-8")
+    with pytest.raises(MarketDataError, match="missing required column"):
+        load_curve_csv(bad_curve)
