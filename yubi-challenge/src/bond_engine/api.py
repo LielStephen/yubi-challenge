@@ -4,7 +4,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from bond_engine.conventions.day_count import DECIMAL_CTX
+from bond_engine.conventions.business_day import BusinessDayConvention
+from bond_engine.conventions.day_count import DECIMAL_CTX, DayCountConvention
 from bond_engine.curve import (
     InterpolationMethod,
     ZeroCurve,
@@ -72,6 +73,15 @@ def _to_price_response(bond_id: str, settlement_date: object, res: PriceResult) 
 def health() -> HealthResponse:
     """Return service liveness status and engine version."""
     return HealthResponse(status="ok", version="1.0.0")
+
+
+@app.get("/conventions")
+def list_conventions() -> dict[str, list[str]]:
+    """Return supported day-count and business-day conventions."""
+    return {
+        "day_count": [c.value for c in DayCountConvention],
+        "business_day": [b.value for b in BusinessDayConvention],
+    }
 
 
 @app.post("/price", response_model=PriceResponse)

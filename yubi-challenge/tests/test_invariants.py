@@ -274,3 +274,29 @@ def test_invariant_6_clean_plus_accrued_equals_dirty_exact(
     reconstructed = DECIMAL_CTX.add(res.clean_price, res.accrued_interest)
     assert abs(reconstructed - res.dirty_price) <= Decimal("1e-30")
     assert abs(clean_price(bond, settlement, ytm) - res.clean_price) == Decimal("0")
+
+
+@settings(max_examples=100, deadline=None)
+@given(
+    coupon_bps=st.integers(min_value=0, max_value=1400),
+    ytm_bps=st.integers(min_value=-100, max_value=2500),
+    freq=st.sampled_from([1, 2, 4, 12]),
+)
+def test_invariant_7_jensen_convexity_bound_and_dv01_positivity(
+    coupon_bps: int,
+    ytm_bps: int,
+    freq: int,
+) -> None:
+    bond = Bond(
+        bond_id="HYP-CONV-BOUND",
+        issue_date=date(2024, 1, 15),
+        maturity_date=date(2030, 1, 15),
+        coupon_rate=Decimal(coupon_bps) / Decimal(10000),
+        face_value=Decimal("100.00"),
+        frequency=freq,
+        day_count=DayCountConvention.ACT_ACT_ICMA,
+    )
+    res = price_from_yield(bond, date(2026, 6, 15), Decimal(ytm_bps) / Decimal(10000))
+    assert res.dv01 > Decimal("0")
+    # By Jensen's inequality on t -> t^2 plus positive 1/f term, convexity > modified_duration^2
+    assert res.convexity > DECIMAL_CTX.multiply(res.modified_duration, res.modified_duration)

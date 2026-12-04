@@ -14,6 +14,34 @@ def test_health_endpoint() -> None:
     assert resp.json() == {"status": "ok", "version": "1.0.0"}
 
 
+def test_conventions_and_yield_out_of_bracket_422() -> None:
+    conv_resp = client.get("/conventions")
+    assert conv_resp.status_code == 200
+    body = conv_resp.json()
+    assert "ACT/ACT_ICMA" in body["day_count"]
+    assert "MODIFIED_FOLLOWING" in body["business_day"]
+
+    # Clean price far above undiscounted max exceeds [-0.99, 5.0] bracket -> 422 on clean_price
+    bad_y = client.post(
+        "/yield",
+        json={
+            "bond": {
+                "bond_id": "BRACKET-ERR",
+                "issue_date": "2024-01-15",
+                "maturity_date": "2028-01-15",
+                "coupon_rate": "0.05",
+                "face_value": "100.00",
+                "frequency": 2,
+                "day_count": "ACT/ACT_ICMA",
+            },
+            "settlement": "2026-06-15",
+            "clean_price": "9999999.00",
+        },
+    )
+    assert bad_y.status_code == 422
+    assert bad_y.json()["detail"][0]["field"] == "clean_price"
+
+
 def test_price_and_yield_endpoints_round_trip() -> None:
     bond_payload = {
         "bond_id": "API-GSEC-2034",
