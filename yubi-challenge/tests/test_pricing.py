@@ -13,6 +13,7 @@ from bond_engine.conventions.schedule import StubType
 from bond_engine.curve import (
     InterpolationMethod,
     NelsonSiegelParams,
+    ZeroCurve,
     bootstrap_zero_curve,
     fit_nelson_siegel,
     nelson_siegel_yield,
@@ -23,11 +24,13 @@ from bond_engine.pricing import (
     clean_price,
     convexity,
     dirty_price,
+    dv01,
     macaulay_duration,
     modified_duration,
     price_from_yield,
     yield_from_price,
     ytm_from_price,
+    z_spread,
 )
 
 
@@ -198,6 +201,11 @@ def test_analytical_duration_and_convexity_match_finite_difference() -> None:
     assert abs(modified_duration(bond, settlement, y) - fd_mod_dur) < Decimal("1e-5")
     assert abs(convexity(bond, settlement, y) - fd_conv) < Decimal("1e-4")
 
+    # Verify analytical dv01 against 1bp central yield shock
+    bp = Decimal("0.0001")
+    fd_dv01 = (dirty_price(bond, settlement, y - bp) - dirty_price(bond, settlement, y + bp)) / Decimal("2")
+    assert abs(dv01(bond, settlement, y) - fd_dv01) < Decimal("1e-6")
+
 
 def test_curve_bootstrap_repricing_and_nelson_siegel_recovery() -> None:
     instruments = [
@@ -234,3 +242,31 @@ def test_curve_bootstrap_repricing_and_nelson_siegel_recovery() -> None:
     assert nelson_siegel_yield(Decimal("0"), true_params) == Decimal("0.0600")
     for t, r_true in zip(tenors, rates):
         assert abs(nelson_siegel_yield(t, fitted) - r_true) < Decimal("1e-6")
+
+
+def test_z_spread_round_trip_on_flat_curve() -> None:
+    import math
+
+    r_flat = 0.06
+    spread = 0.0125
+    tenors = [Decimal("1"), Decimal("2"), Decimal("5"), Decimal("10")]
+    dfs = [Decimal(repr(math.exp(-r_flat * float(t)))) for t in tenors]
+    flat_curve = ZeroCurve(tenors, dfs, interpolation=InterpolationMethod.LINEAR_ZERO)
+
+    bond = Bond(
+        bond_id="ZS-TEST",
+        issue_date=date(2024, 1, 15),
+        maturity_date=date(2029, 1, 15),
+        coupon_rate=Decimal("0.0700"),
+        face_value=Decimal("100.00"),
+        frequency=2,
+        day_count=DayCountConvention.ACT_ACT_ICMA,
+    )
+    settlement = date(2026, 6, 15)
+    cfs = generate_cashflows(bond, settlement)
+    ai = accrued_interest(bond, settlement)
+    target_dirty = sum(float(cf.total_amount) * math.exp(-(r_flat + spread) * float(cf.time_years)) for cf in cfs)
+    target_clean = Decimal(repr(target_dirty)) - ai
+
+    solved_z = z_spread(bond, settlement, target_clean, flat_curve)
+    assert abs(float(solved_z) - spread) < 1e-11

@@ -4,10 +4,13 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 import math
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 import numpy as np
 from scipy.optimize import brentq
+
+if TYPE_CHECKING:
+    from bond_engine.curve import ZeroCurve
 
 from bond_engine.cashflows import Cashflow, accrued_interest, generate_cashflows_and_accrued
 from bond_engine.conventions.business_day import HolidayCalendar
@@ -42,9 +45,9 @@ def _effective_compounding(bond: BondSpec, compounding_frequency: int | None) ->
     return bond.frequency if bond.frequency > 0 else 1
 
 
-# Precision split: day-count fractions and accrued interest remain exact Decimal to prevent
-# calendar drift, whereas discounting loops convert to IEEE 754 float64 (~1e-16 rel tol)
-# because repeated fractional powers in C float64 are >20x faster than Decimal.power.
+#Precision split: day-count fractions and accrued interest remain exact Decimal to prevent
+#calendar drift, whereas discounting loops convert to IEEE 754 float64 (~1e-16 rel tol)
+#because repeated fractional powers in C float64 are >20x faster than Decimal.power.
 def _pv_sensitivities_float64(
     cf_amounts: tuple[float, ...],
     cf_times: tuple[float, ...],
@@ -346,6 +349,48 @@ def convexity(
 ) -> Decimal:
     """Compute bond convexity C = (1 / P_dirty) * d^2(P_dirty) / dy^2."""
     return price_from_yield(bond, settlement, ytm, calendar=calendar).convexity
+
+
+def dv01(
+    bond: BondSpec,
+    settlement: date,
+    ytm: Decimal | float | str,
+    calendar: HolidayCalendar | None = None,
+) -> Decimal:
+    """Compute dollar value of a 1bp (0.0001) yield move."""
+    return price_from_yield(bond, settlement, ytm, calendar=calendar).dv01
+
+
+def z_spread(
+    bond: BondSpec,
+    settlement: date,
+    clean_price_quote: Decimal | float | str,
+    curve: ZeroCurve,
+    calendar: HolidayCalendar | None = None,
+) -> Decimal:
+    """Solve zero-volatility spread z over curve such that sum(CF_k * DF(t_k) * exp(-z*t_k)) == P_dirty."""
+    cp_dec = clean_price_quote if isinstance(clean_price_quote, Decimal) else Decimal(str(clean_price_quote))
+    if not cp_dec.is_finite():
+        raise PricingError(f"clean_price_quote must be finite, got {clean_price_quote!r}")
+    cfs, ai = generate_cashflows_and_accrued(bond, settlement, calendar=calendar)
+    target_dirty_f = float(DECIMAL_CTX.add(cp_dec, ai))
+    if target_dirty_f <= 0.0:
+        raise PricingError(f"Target dirty price must be positive, got {target_dirty_f}")
+
+    pv_base = tuple(
+        float(cf.total_amount) * float(curve.discount_factor(cf.time_years))
+        for cf in cfs
+    )
+    times = tuple(float(cf.time_years) for cf in cfs)
+
+    def obj(z_val: float) -> float:
+        return sum(pv_k * math.exp(-z_val * tau) for pv_k, tau in zip(pv_base, times)) - target_dirty_f
+
+    low, high = -0.50, 2.00
+    if obj(low) * obj(high) > 0.0:
+        raise PricingError(f"z-spread not bracketed on [{low}, {high}] for dirty price {target_dirty_f}")
+    z_f = float(brentq(obj, low, high, xtol=1e-12, maxiter=200))
+    return _to_dec(z_f)
 
 
 def brent_root_decimal(
