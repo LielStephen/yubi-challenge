@@ -18,6 +18,8 @@ from bond_engine.conventions.day_count import (
     DayCountConvention,
     DayCountError,
     Thirty360US,
+    ThirtyE360,
+    ActActISDA,
     get_day_count_calculator,
     year_fraction,
 )
@@ -139,6 +141,32 @@ def test_act_act_icma_reference_table(
     got = calc.year_fraction(start, end, ref_start=ref_start, ref_end=ref_end, frequency=freq)
     assert got == expected
     assert year_fraction(start, end, DayCountConvention.ACT_ACT_ICMA, ref_start, ref_end, freq) == expected
+
+
+@pytest.mark.parametrize(
+    "start,end,expected",
+    [
+        (date(2024, 1, 1), date(2025, 1, 1), Decimal("1")),
+        (
+            date(2024, 7, 1),
+            date(2025, 7, 1),
+            DECIMAL_CTX.add(
+                DECIMAL_CTX.divide(Decimal(184), Decimal(366)),
+                DECIMAL_CTX.divide(Decimal(181), Decimal(365)),
+            ),
+        ),
+    ],
+)
+def test_act_act_isda_and_thirty_e_360_reference(
+    start: date,
+    end: date,
+    expected: Decimal,
+) -> None:
+    assert ActActISDA().year_fraction(start, end) == expected
+    assert ThirtyE360().year_fraction(date(2025, 1, 30), date(2025, 1, 31)) == Decimal("0")
+    assert ThirtyE360().year_fraction(date(2025, 1, 31), date(2025, 3, 31)) == DECIMAL_CTX.divide(
+        Decimal(60), Decimal(360)
+    )
 
 
 def test_leap_year_feb_29_spanning_bonds() -> None:
