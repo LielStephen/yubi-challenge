@@ -282,6 +282,14 @@ def test_property_partition_symmetry_and_reversed_rejection(
         year_fraction(p1 + timedelta(days=span_b), p1, convention)
 
 
+def test_day_count_days_helper() -> None:
+    calc = Act365Fixed()
+    assert calc.day_count(date(2024, 2, 28), date(2024, 3, 1)) == 2
+    assert calc.day_count(date(2025, 2, 28), date(2025, 3, 1)) == 1
+    with pytest.raises(DayCountError, match="precedes start date"):
+        calc.day_count(date(2025, 3, 2), date(2025, 3, 1))
+
+
 def test_business_day_and_schedule_coverage() -> None:
     cal = HolidayCalendar()
     sat_jan31 = date(2026, 1, 31)

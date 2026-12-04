@@ -55,6 +55,11 @@ class DayCountBase(ABC):
             raise DayCountError(f"end date {end} precedes start date {start}")
         return start, end
 
+    def day_count(self, start: date, end: date) -> int:
+        """Return actual calendar days elapsed in [start, end]."""
+        s, e = self._validate_dates(start, end)
+        return (e - s).days
+
     @abstractmethod
     def year_fraction(
         self,
